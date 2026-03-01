@@ -1,0 +1,77 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite does not support enums, so we use String.
+// Enums were:
+// UserRole: admin, owner, agent, viewer
+// LeadStatus: pending, booked, cancelled
+// SlotStatus: available, booked
+
+model Tenant {
+  id           String    @id @default(uuid())
+  businessName String    @map("business_name")
+  retellApiKey String    @map("retell_api_key")
+  retellAgentId String?   @unique @map("retell_agent_id")
+  theme        String    @default("{\"primary\":\"#2563eb\",\"sidebar\":\"#ffffff\",\"logoText\":\"SaaS AI\"}")
+  createdAt    DateTime  @map("created_at") @default(now())
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  users        User[]
+  leads        Lead[]
+  slots        Slot[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  role         String    // Validated in application logic
+  tenantId     String    @map("tenant_id")
+  createdAt    DateTime  @map("created_at") @default(now())
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@unique([username, tenantId]) // Ensure username is unique per tenant
+  @@map("users")
+}
+
+model Lead {
+  id            String    @id @default(uuid())
+  name          String
+  phone         String
+  email         String
+  intent        String?
+  slotRequested DateTime? @map("slot_requested")
+  slotAssigned  DateTime? @map("slot_assigned")
+  status        String    @default("pending") // Validated in application logic
+  callId        String?   @map("call_id")
+  tenantId      String    @map("tenant_id")
+  createdAt     DateTime  @map("created_at") @default(now())
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@map("leads")
+}
+
+model Slot {
+  id        String    @id @default(uuid())
+  date      DateTime
+  time      DateTime
+  status    String    @default("available") // Validated in application logic
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @map("created_at") @default(now())
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+
+  @@map("slots")
+}
